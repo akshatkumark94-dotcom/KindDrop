@@ -4,7 +4,7 @@
 /// `flutter run --dart-define-from-file=.env`
 class GeminiConfig {
   static const String apiKey = String.fromEnvironment('GEMINI_API_KEY');
-  static const String model = 'gemini-1.5-flash';
+  static const String model = 'gemini-3.8-flash';
 
   static bool get isConfigured => apiKey.isNotEmpty;
 }
