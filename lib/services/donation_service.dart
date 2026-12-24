@@ -3,9 +3,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
-import 'gemini_config.dart';
 import 'dart:convert';
 import 'package:image_picker/image_picker.dart';
+import '../models/food_analysis.dart';
+import 'gemini_config.dart';
 
 class DonationService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -38,7 +39,7 @@ class DonationService {
     String? notes,
     String? imageUrl,
     bool isAiGenerated = false,
-    double safetyScore = 0.0,
+    double? safetyScore,
     String aiAnalysis = '',
   }) async {
     final user = _auth.currentUser;
@@ -84,59 +85,42 @@ class DonationService {
     return docRef.id;
   }
 
-  // Client-side Gemini Analysis
-  Future<Map<String, dynamic>> analyzeImage(Uint8List imageBytes) async {
-    try {
-      debugPrint('Starting client-side AI analysis');
-
-      final model = GenerativeModel(
-        model: GeminiConfig.model,
-        apiKey: GeminiConfig.apiKey,
-        generationConfig: GenerationConfig(responseMimeType: 'application/json'),
-      );
-
-      final content = [
-        Content.multi([
-          TextPart(
-              'Analyze this food image for a donation app called KindDrop. '
-              'Identify all major food items present. '
-              'Provide a JSON response with the following fields: '
-              '{ "foodType": "String (e.g., Samosas, Chole, Rice, etc.)", '
-              '"quantity": "String (estimate quantity for each item)", '
-              '"freshness": "String", "safetyScore": double, "isAiGenerated": true, '
-              '"aiAnalysis": "Detailed description of the food items found" } '
-              'Important: Be strict about food safety. If the food looks spoiled or contaminated, give a low safetyScore.'),
-          DataPart('image/jpeg', imageBytes),
-        ])
-      ];
-
-      final response = await model.generateContent(content);
-      final text = response.text;
-
-      if (text != null) {
-        debugPrint('AI Response text: $text');
-        final Map<String, dynamic> data = jsonDecode(text);
-
-        // Robustness: ensure safetyScore is double
-        if (data['safetyScore'] != null) {
-          data['safetyScore'] = double.tryParse(data['safetyScore'].toString()) ?? 0.0;
-        }
-
-        return data;
-      }
-
-      throw Exception('Empty response from AI');
-    } catch (e) {
-      debugPrint('AI Analysis Error: $e');
-      return {
-        'isAiGenerated': false,
-        'safetyScore': 0.0,
-        'foodType': 'Analysis Error',
-        'freshness': 'Failed',
-        'quantity': 'N/A',
-        'aiAnalysis': 'AI Error: ${e.toString().split('\n').first}',
-      };
+  /// Asks Gemini to describe a food photo. Throws if no usable reply arrives.
+  Future<FoodAnalysis> analyzeImage(XFile image) async {
+    if (!GeminiConfig.isConfigured) {
+      throw StateError('GEMINI_API_KEY is not set');
     }
+
+    final model = GenerativeModel(
+      model: GeminiConfig.model,
+      apiKey: GeminiConfig.apiKey,
+      generationConfig: GenerationConfig(responseMimeType: 'application/json'),
+    );
+    final response = await model.generateContent([
+      Content.multi([
+        TextPart(
+          'Describe the food in this photo for a food donation form. '
+          'Reply with one JSON object with these fields: '
+          '"foodType": the main food items, '
+          '"quantity": an estimate of the amount, '
+          '"freshness": a short description of how fresh it looks, '
+          '"conditionScore": visible condition from 0.0 to 1.0, '
+          '"summary": one or two sentences about what is visible. '
+          'Only describe what you can see. Give a low conditionScore if the '
+          'food looks spoiled or contaminated. '
+          'If there is no food in the photo, use an empty foodType.',
+        ),
+        DataPart(image.mimeType ?? 'image/jpeg', await image.readAsBytes()),
+      ]),
+    ]);
+
+    final text = response.text;
+    if (text == null) throw const FormatException('Empty reply from Gemini');
+    final result = FoodAnalysis.fromJson(jsonDecode(text) as Map<String, dynamic>);
+    if (result.foodType.isEmpty) {
+      throw const FormatException('No food found in the photo');
+    }
+    return result;
   }
 
   Future<void> createCommunityNeed({
