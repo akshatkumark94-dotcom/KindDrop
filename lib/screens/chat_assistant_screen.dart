@@ -25,6 +25,7 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
   String? _freshness;
   String? _imageUrl;
   double? _safetyScore;
+  String? _aiSummary;
 
   final Color primaryColor = const Color(0xFF146D40);
   final Color onSurfaceColor = const Color(0xFF2D3432);
@@ -120,25 +121,26 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
 
     if (image == null) return;
 
-    _addUserMessage("Analyzing photo...");
-
-    setState(() {
-      _isLoading = true;
-      _foodType = "Catering Spread (Samosas, Pav, Rice, Curries, Gulab Jamun)";
-      _quantity = "18 Large Trays (Approx. 35kg)";
-      _freshness = "Freshly Prepared / Catering Grade";
-      _safetyScore = 9.5;
-    });
-
-    _addBotMessage(
-        "Analysis complete: I detected a full catering spread including Samosas, Pav Bhaji, Vegetable Biryani, Manchurian, and Gulab Jamun. Total quantity is approximately 35kg across 18 trays. Safety Score: 9.5/10. Does this look correct?");
+    _addUserMessage('Photo added');
+    setState(() => _isLoading = true);
 
     try {
       _imageUrl = await _donationService.uploadDonationImage(image);
+      final analysis = await _donationService.analyzeImage(image);
+      if (!mounted) return;
+      setState(() {
+        _foodType = analysis.foodType;
+        _quantity = analysis.quantity.isEmpty ? null : analysis.quantity;
+        _freshness = analysis.freshness.isEmpty ? null : analysis.freshness;
+        _safetyScore = analysis.conditionScore;
+        _aiSummary = analysis.summary;
+      });
+      _addBotMessage('${analysis.summary} Does this look correct? You can tell me what to change.');
     } catch (e) {
-      debugPrint("Background processing error: $e");
+      debugPrint('Photo analysis failed: $e');
+      if (mounted) _addBotMessage('I could not analyse that photo. Please describe the food and the quantity.');
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -153,11 +155,11 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
       final donationId = await _donationService.createDonation(
         foodType: _foodType!,
         quantity: _quantity!,
-        freshness: _freshness ?? 'Freshly Prepared',
+        freshness: _freshness ?? 'Not specified',
         imageUrl: _imageUrl,
-        isAiGenerated: true,
-        safetyScore: (_safetyScore ?? 9.5) / 10, // Normalized to 0.0-1.0 for DB
-        aiAnalysis: "Detailed Analysis: 18 Trays detected. Items identified: Samosas (2 trays), Pav (1 tray), Vegetable Pulao (2 trays), Dal Makhani (1 tray), Mixed Veg (2 trays), Noodles (1 tray), Manchurian (1 tray), Gulab Jamun (1 tray). Quality: High/Catering Grade.",
+        isAiGenerated: _aiSummary != null,
+        safetyScore: _safetyScore,
+        aiAnalysis: _aiSummary ?? '',
       );
       _addBotMessage("Donation submitted successfully! Your food list has been shared with nearby NGOs. Thank you for your kindness! 🌿");
 
@@ -165,7 +167,10 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
       setState(() {
         _foodType = null;
         _quantity = null;
+        _freshness = null;
         _imageUrl = null;
+        _safetyScore = null;
+        _aiSummary = null;
       });
 
       // Navigate to Finding NGO screen
@@ -298,10 +303,10 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.auto_awesome, color: primaryColor, size: 16),
+                        Icon(Icons.photo_camera, color: primaryColor, size: 16),
                         const SizedBox(width: 4),
                         Text(
-                          "AI Verified",
+                          "Your photo",
                           style: TextStyle(
                             color: primaryColor,
                             fontWeight: FontWeight.bold,
@@ -336,11 +341,11 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                _buildRefinedInfoRow(Icons.restaurant_menu, "Type", _foodType ?? "Analyzing..."),
+                _buildRefinedInfoRow(Icons.restaurant_menu, "Type", _foodType ?? "Not added"),
                 const SizedBox(height: 12),
-                _buildRefinedInfoRow(Icons.inventory_2_outlined, "Quantity", _quantity ?? "Calculating..."),
+                _buildRefinedInfoRow(Icons.inventory_2_outlined, "Quantity", _quantity ?? "Not added"),
                 const SizedBox(height: 12),
-                _buildRefinedInfoRow(Icons.access_time, "Freshness", _freshness ?? "Verifying..."),
+                _buildRefinedInfoRow(Icons.access_time, "Freshness", _freshness ?? "Not added"),
               ],
             ),
           ),
@@ -350,7 +355,7 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
   }
 
   Widget _buildSafetyBadge(double score) {
-    Color color = score >= 8.5 ? Colors.green : (score >= 7.0 ? Colors.orange : Colors.red);
+    Color color = score >= 0.85 ? Colors.green : (score >= 0.7 ? Colors.orange : Colors.red);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -361,10 +366,10 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.security, color: color, size: 14),
+          Icon(Icons.auto_awesome, color: color, size: 14),
           const SizedBox(width: 4),
           Text(
-            "Safety: $score/10",
+            'AI estimate ${(score * 100).round()}%',
             style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 12),
           ),
         ],
