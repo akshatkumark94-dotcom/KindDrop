@@ -1,5 +1,5 @@
 name: food_app
-description: "A new Flutter project."
+description: "Connects people who have surplus food with NGOs that can collect it."
 publish_to: 'none'
 
 version: 1.0.0+1
