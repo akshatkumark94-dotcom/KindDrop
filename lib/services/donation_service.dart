@@ -3,7 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'gemini_config.dart';
 import 'dart:convert';
 import 'package:path/path.dart' as p;
 // Use conditional import or check kIsWeb
@@ -13,8 +13,6 @@ class DonationService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseStorage _storage = FirebaseStorage.instance;
-
-  String get _geminiApiKey => dotenv.env['GEMINI_API_KEY'] ?? '';
 
   Future<String?> uploadDonationImage(dynamic imageInput) async {
     try {
@@ -111,8 +109,8 @@ class DonationService {
       debugPrint('Starting client-side AI analysis');
 
       final model = GenerativeModel(
-        model: 'gemini-1.5-flash',
-        apiKey: _geminiApiKey,
+        model: GeminiConfig.model,
+        apiKey: GeminiConfig.apiKey,
         generationConfig: GenerationConfig(responseMimeType: 'application/json'),
       );
 
@@ -407,8 +405,8 @@ class DonationService {
   Future<Map<String, dynamic>> getChatAssistantResponse(String message, List<Map<String, dynamic>> chatHistory) async {
     try {
       final model = GenerativeModel(
-        model: 'gemini-1.5-flash',
-        apiKey: _geminiApiKey,
+        model: GeminiConfig.model,
+        apiKey: GeminiConfig.apiKey,
         systemInstruction: Content.system(
           'You are KindDrop Assistant. Your goal is to help users donate food. '
           'Follow this strict flow:\n'
