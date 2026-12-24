@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import '../services/auth_service.dart';
 import 'home_screen.dart';
 import 'ngo_login_screen.dart';
 
@@ -22,6 +22,8 @@ class _LoginAuthScreenState extends State<LoginAuthScreen> {
   final Color textFieldBg = const Color(0xFFF1F4F2);
 
   bool _isVerifying = false;
+  bool _isSending = false;
+  bool _codeSent = false;
   String _selectedCountryCode = '+1';
 
   @override
@@ -36,49 +38,63 @@ class _LoginAuthScreenState extends State<LoginAuthScreen> {
     super.dispose();
   }
 
-  void _handleLogin() async {
-    // For this UI mockup, we'll simulate the flow
-    String otp = _otpControllers.map((e) => e.text).join();
-    if (_phoneController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter your phone number')),
-      );
+  void _showMessage(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _sendCode() async {
+    final phone = _phoneController.text.replaceAll(RegExp(r'\D'), '');
+    if (phone.isEmpty) {
+      _showMessage('Please enter your phone number');
       return;
     }
-    if (otp.length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter the 6-digit code')),
+
+    setState(() => _isSending = true);
+    try {
+      await AuthService().sendOtp(
+        '$_selectedCountryCode$phone',
+        onCodeSent: (_) {
+          if (!mounted) return;
+          setState(() => _codeSent = true);
+          _showMessage('Code sent');
+          _focusNodes.first.requestFocus();
+        },
+        onFailed: (e) => _showMessage('Could not send the code: ${e.message ?? e.code}'),
       );
+    } catch (e) {
+      debugPrint('Sending the code failed: $e');
+      _showMessage('Could not send the code. Please try again.');
+    } finally {
+      if (mounted) setState(() => _isSending = false);
+    }
+  }
+
+  Future<void> _handleLogin() async {
+    if (!_codeSent) {
+      _showMessage('Please send a code to your phone first');
+      return;
+    }
+    final otp = _otpControllers.map((e) => e.text).join();
+    if (otp.length < 6) {
+      _showMessage('Please enter the 6-digit code');
       return;
     }
 
     setState(() => _isVerifying = true);
-
     try {
-      // Try to sign in anonymously for Firebase tracking
-      if (FirebaseAuth.instance.currentUser == null) {
-        try {
-          await FirebaseAuth.instance.signInAnonymously();
-        } catch (e) {
-          debugPrint("Firebase Anonymous Auth failed, proceeding in Guest Mode: $e");
-        }
-      }
-
-      if (mounted) {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
-          (route) => false,
-        );
-      }
+      await AuthService().verifyOtp(otp);
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => const HomeScreen()),
+        (route) => false,
+      );
     } catch (e) {
-      // Final fallback to ensure user is never stuck
-      if (mounted) {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
-          (route) => false,
-        );
+      debugPrint('Login failed: $e');
+      _showMessage('That code did not work. Please try again.');
+      for (final controller in _otpControllers) {
+        controller.clear();
       }
     } finally {
       if (mounted) setState(() => _isVerifying = false);
@@ -219,9 +235,9 @@ class _LoginAuthScreenState extends State<LoginAuthScreen> {
             const SizedBox(height: 24),
             Center(
               child: TextButton(
-                onPressed: () {},
+                onPressed: _isSending ? null : _sendCode,
                 child: Text(
-                  'Resend Code',
+                  _isSending ? 'Sending...' : (_codeSent ? 'Resend Code' : 'Send Code'),
                   style: TextStyle(
                     color: primaryColor,
                     fontWeight: FontWeight.bold,
