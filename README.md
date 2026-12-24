@@ -1,350 +1,170 @@
-# 🍱 AI-Powered Smart Food Donation System
+# KindDrop
 
-> Bridging the gap between surplus food and NGOs through AI-driven food validation, smart donation matching, and seamless user interaction.
- 
-## 📌 Overview
+**A Flutter app that connects people who have surplus food with NGOs that can collect it.**
 
-The **AI-Powered Smart Food Donation System** is a mobile application designed to reduce food wastage and improve food redistribution by connecting donors directly with NGOs in real time.
+![Flutter](https://img.shields.io/badge/Flutter-3.38%2B-02569B?logo=flutter&logoColor=white)
+![Firebase](https://img.shields.io/badge/Backend-Firebase-DD2C00?logo=firebase&logoColor=white)
+![Platform](https://img.shields.io/badge/Target-Android-3DDC84?logo=android&logoColor=white)
+[![Checks](https://github.com/akshatkumark94-dotcom/KindDrop/actions/workflows/checks.yml/badge.svg)](https://github.com/akshatkumark94-dotcom/KindDrop/actions/workflows/checks.yml)
+![Status](https://img.shields.io/badge/Status-Prototype-orange)
 
-Users can quickly donate leftover food by uploading an image, and the application uses **AI (Gemini / Vertex AI)** to analyze the food item, estimate freshness, determine food type, generate a **Safety Score**, and estimate shelf life.
+| Welcome | Donor sign-up | NGO registration | Chat assistant |
+|---|---|---|---|
+| <img src="docs/screenshots/welcome.png" width="200" alt="Welcome screen with donor and NGO options"> | <img src="docs/screenshots/donor-sign-up.png" width="200" alt="Donor sign-up form with name and phone number"> | <img src="docs/screenshots/ngo-registration.png" width="200" alt="NGO registration form"> | <img src="docs/screenshots/chat-assistant.png" width="200" alt="Chat assistant asking what to donate"> |
 
-Based on the donation location, the system matches the donation request to the **nearest NGO**, allowing faster acceptance and collection.
+[The problem](#the-problem) · [Features](#features) · [How it works](#how-it-works) · [Setup](#setup) · [Limitations](#limitations) · [Contributing](#contributing) · [License](#license)
 
----
+## The problem
 
-## 🚀 Problem Statement
+Weddings, restaurants and homes often have good food left over and only a few hours to use it. Donors rarely know which NGO is nearby or whether it can collect. KindDrop puts the offer, the reply and the pickup in one place.
 
-Large quantities of food are wasted daily at:
+## Features
 
-- Weddings
-- Parties
-- Restaurants
-- Hotels
-- Households
+**For donors**
 
-Meanwhile, millions remain food insecure.
+- Offer food with a photo, quantity, freshness and notes
+- See registered NGOs within 15 km on a map
+- Follow a donation from request to delivery
+- Chat with the NGO about the pickup
+- Let Gemini suggest the details from a photo, then check and edit them
+- Get help filling in a donation from a chat assistant
 
-Current donation systems suffer from:
+**For NGOs**
 
-- Manual coordination
-- Lack of instant donation systems
-- No food quality validation
-- No real-time NGO matching
-- Complicated registration/login flows
-- Poor transparency
+- See new donations as they arrive, then accept or reject them
+- Mark food as being picked up or delivered
+- Post community needs that donors can see
+- Track received food in a simple inventory
 
-This project solves these issues using **AI + Firebase + Flutter + Vertex AI**.
+### What works today
 
----
+| Feature | Status |
+|---|---|
+| Donation requests, live status, chat and inventory | Implemented with Firestore |
+| Map of nearby NGOs | Implemented with geohash search |
+| Phone verification at sign-up and login | Implemented with Firebase Auth |
+| Gemini chat assistant | Implemented, needs your own API key |
+| Food photo analysis | Implemented, needs your own API key. Donors can fill in the form without it |
+| Push notifications | Partial. Device tokens are saved, but nothing in this repository sends the messages |
 
-## 🎯 Objectives
+> [!WARNING]
+> The AI estimate describes how food looks in a photo. It cannot confirm that food is safe to eat.
 
-- Enable users to donate food quickly
-- Reduce food wastage
-- Validate donated food quality using AI
-- Generate food safety score
-- Estimate shelf life
-- Match donation requests with nearby NGOs
-- Improve donation logistics
-- Create a smart NGO dashboard for request management
+## How it works
 
----
+```mermaid
+flowchart LR
+    D[Donor app] -->|photo| S[Firebase Storage]
+    D -->|donation request| F[(Cloud Firestore)]
+    D <-->|photo details and chat| G[Gemini API]
+    F -->|live updates| N[NGO dashboard]
+    N -->|accept, pick up, deliver| F
+    F -->|status and chat| D
+```
 
-# 🏗 System Architecture
+A donation moves through these states:
+
+`pending` → `accepted` → `picking_up` → `delivered`
+
+An NGO can also mark a pending donation as `rejected`.
+
+## Setup
+
+### You need
+
+- Flutter 3.38.1 or newer, with Dart 3.11.4 or newer
+- A Firebase project
+- A [Gemini API key](https://aistudio.google.com/apikey)
+- A Google Maps API key
+- An Android device or emulator
+
+### 1. Get the code
+
+```bash
+git clone https://github.com/akshatkumark94-dotcom/KindDrop.git
+cd KindDrop
+flutter pub get
+```
+
+### 2. Connect your Firebase project
+
+```bash
+dart pub global activate flutterfire_cli
+flutterfire configure
+```
+
+In the Firebase console, turn on:
+
+- **Authentication:** Phone and Email/Password
+- **Cloud Firestore**
+- **Storage**
+
+Write security rules for Firestore and Storage before you share the app. This repository does not include any.
+
+### 3. Add your keys
+
+Copy the example file, then put your Gemini key in `.env`:
+
+```bash
+cp .env.example .env
+```
+
+Put your Maps key in `android/app/src/main/AndroidManifest.xml`. Git ignores `.env`. Restrict the Maps key to your app.
+
+### 4. Run it
+
+```bash
+flutter run --dart-define-from-file=.env
+```
+
+Run the tests with `flutter test`.
+
+To open the NGO dashboard, create an email and password user in the Firebase console, then use the NGO login in the app.
+
+## Project structure
 
 ```text
-Flutter Mobile App
-      ↓
-Firebase Authentication
-      ↓
-Firebase Storage (Food Images)
-      ↓
-Firestore Database
-      ↓
-Gemini / Vertex AI
-      ↓
-Food Analysis + Safety Score
-      ↓
-NGO Matching
-      ↓
-NGO Dashboard
+lib/
+├── main.dart        # App start and sign-in check
+├── models/          # Food photo results
+├── screens/         # Donor and NGO screens
+├── services/        # Auth, donations, NGOs, location, notifications
+└── widgets/         # Shared widgets
 ```
 
----
+## Limitations
 
-# 📱 Features
+- Registering an NGO saves its details, but does not create a login or verify the organisation.
+- Every NGO sees all pending donations. They are not matched by distance yet.
+- The "meals donated" total assumes 10 meals for each delivered donation.
+- The Gemini key is bundled into the app, so a public release needs a backend to protect it.
+- Android is the main target. Push notifications do not run on the web.
+- Automated tests cover photo results only, not the full donation flow.
 
-## 👤 User Module
+## Roadmap
 
-### Authentication
-- Separate User Login
-- OTP Verification
-- Secure Login Flow
+- [ ] Move Gemini calls to a backend so the key is not in the app
+- [ ] Create and verify NGO accounts at registration
+- [ ] Send each donation to the nearest NGOs first
+- [ ] Add Firestore and Storage security rules
+- [ ] Add tests for the donation flow
 
-### Donation Listing
-- Capture photo using camera
-- Upload donation item
-- Add optional details
-- Submit request instantly
+## Contributing
 
-### Smart Chatbot
-Built using **Vertex AI**
+Bug reports and small improvements are welcome.
 
-Can:
-- Understand natural language
-- Ask donation-related questions
-- Collect food details
-- Guide user through donation process
-- Trigger image upload
+1. Open an issue that describes the problem or idea.
+2. Fork the repository and create a branch.
+3. Run `flutter analyze` and `flutter test` before you commit.
+4. Open a pull request that explains what changed. Add a screenshot for any visual change.
 
-Example:
+The roadmap is a good place to find a first task.
 
-```txt
-User: I want to donate food
-Bot: What type of food?
-User: Biryani
-Bot: Approximately how many people can it serve?
-User: 20
-Bot: Upload image for verification
-```
-
----
-
-## 🤖 AI Food Validation Module
-
-When image is uploaded:
-
-AI detects:
-
-✅ Food Type  
-✅ Quantity Estimate  
-✅ Packaging Condition  
-✅ Visible Freshness  
-✅ Spoilage Indicators  
-✅ Risk Level  
-✅ Shelf Life Estimate  
-✅ Donation Suitability
-
-### Example Output
-
-```json
-{
-  "foodType": "Vegetable Biryani",
-  "quantityEstimate": 20,
-  "freshness": "Good",
-  "packaging": "Covered",
-  "riskLevel": "Low",
-  "safetyScore": 82,
-  "shelfLife": "3 Hours"
-}
-```
-
----
-
-## ⭐ Safety Score
-
-Food is rated on:
-
-- Food Type
-- Freshness
-- Storage Condition
-- Time Since Cooked
-- Visible Quality
-
-### Score Classification
-
-🟢 **75–100** → Safe → Accept  
-🟡 **45–74** → Review  
-🔴 **0–44** → Reject
-
----
-
-## 🏢 NGO Module
-
-Separate NGO Dashboard
-
-Features:
-
-- NGO Login
-- View incoming donation requests
-- AI-generated food report
-- Accept / Reject donation
-- Update donation status
-- Manage active requests
-
----
-
-## 📍 Smart Matching System
-
-System finds:
-
-- nearest NGO
-- available NGO
-- suitable NGO
-
-based on:
-
-- location
-- NGO availability
-- donation priority
-
----
-
-## 🔔 Real-Time Updates
-
-Users receive status:
-
-```txt
-Pending
-Accepted
-Picked Up
-Delivered
-Completed
-```
-
-NGOs receive:
-
-- instant donation alerts
-- food analysis report
-- pickup details
-
----
-
-# 🛠 Tech Stack
-
-## Frontend
-- Flutter
-- Dart
-
-## Backend / Cloud
-- Firebase Authentication
-- Firebase Firestore
-- Firebase Storage
-- Firebase Cloud Messaging
-
-## AI
-- Gemini API
-- Vertex AI
-- Vision-based food recognition
-
-## Database
-- Firestore (NoSQL)
-
-## APIs
-- Google Maps API
-- Geolocation API
-
----
-
-# 📂 Firestore Structure
-
-## users
-
-```json
-{
-  "userId": "",
-  "phone": "",
-  "role": "user"
-}
-```
-
-## ngos
-
-```json
-{
-  "ngoId": "",
-  "name": "",
-  "location": {
-    "lat": 0,
-    "lng": 0
-  },
-  "available": true
-}
-```
-
-## donations
-
-```json
-{
-  "userId": "",
-  "imageUrl": "",
-  "foodType": "",
-  "quantity": 0,
-  "freshness": "",
-  "safetyScore": 0,
-  "shelfLife": "",
-  "status": "pending",
-  "location": {
-    "lat": 0,
-    "lng": 0
-  }
-}
-```
-
----
-
-# 🔄 Workflow
-
-```text
-User Login
-   ↓
-Capture Food Image
-   ↓
-Upload to Firebase Storage
-   ↓
-AI Analysis (Gemini / Vertex AI)
-   ↓
-Generate Safety Score
-   ↓
-Save Donation in Firestore
-   ↓
-Find Nearest NGO
-   ↓
-NGO Receives Request
-   ↓
-NGO Accepts / Rejects
-   ↓
-Pickup Arranged
-   ↓
-Delivery Completed
-```
-
----
-
-# 💡 Unique Selling Points
-
-✅ AI-powered food quality analysis  
-✅ Food Safety Score  
-✅ Shelf Life Prediction  
-✅ NGO Dashboard  
-✅ Smart Matching  
-✅ Chatbot Assistance  
-✅ Real-time Tracking  
-✅ Seamless Donation Flow  
-
----
-
-# 🔮 Future Scope
-
-- Volunteer Network
-- Live Pickup Tracking
-- Restaurant Integration
-- Corporate CSR Integration
-- Voice Donation Assistant
-- Multi-language Support
-- Donation Analytics Dashboard
-
----
-
-# 👨‍💻 Contributors
-
-Project developed by:
+## Team
 
 - Akshat Mishra
-- Param 
+- Param
 
----
+## License
 
-# ❤️ Vision
-
-> **Reduce food wastage. Feed more people. Use AI for social good.**
+No license has been chosen yet, so all rights are reserved by the authors.
