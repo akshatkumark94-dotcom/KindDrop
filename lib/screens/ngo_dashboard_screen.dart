@@ -667,7 +667,9 @@ class _NGODashboardScreenState extends State<NGODashboardScreen> {
                       Icon(Icons.shield_outlined, size: 10, color: primaryColor),
                       const SizedBox(width: 4),
                       Text(
-                        'AI Safety: ${((donationData['safetyScore'] ?? 0) * 100).toInt()}%',
+                        donationData['safetyScore'] == null
+                            ? 'No AI estimate'
+                            : 'AI estimate: ${((donationData['safetyScore'] as num) * 100).round()}%',
                         style: TextStyle(color: primaryColor, fontSize: 10, fontWeight: FontWeight.bold),
                       ),
                     ],

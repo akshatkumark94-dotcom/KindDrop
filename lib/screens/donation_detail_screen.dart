@@ -14,7 +14,7 @@ class DonationDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double safetyScore = (donation['safetyScore'] ?? 0.0) as double;
+    final double? conditionScore = (donation['safetyScore'] as num?)?.toDouble();
     final bool isAccepted = donation['status'] == 'accepted';
 
     return Scaffold(
@@ -100,21 +100,21 @@ class DonationDetailScreen extends StatelessWidget {
                       const Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('AI SAFETY SCORE', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1)),
+                          Text('VISIBLE CONDITION', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1)),
                           SizedBox(height: 4),
-                          Text('Vertex AI Verified', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                          Text('AI estimate', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
                         ],
                       ),
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                        child: Text('${(safetyScore * 100).toInt()}%', style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold)),
+                        child: Text(conditionScore == null ? 'N/A' : '${(conditionScore * 100).round()}%', style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold)),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
                   LinearProgressIndicator(
-                    value: safetyScore,
+                    value: conditionScore ?? 0,
                     backgroundColor: Colors.white24,
                     color: Colors.white,
                     minHeight: 8,
@@ -130,8 +130,8 @@ class DonationDetailScreen extends StatelessWidget {
                     const SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(8)),
-                      child: const Text('POTENTIALLY AI GENERATED IMAGE', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                      decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(8)),
+                      child: const Text('DETAILS SUGGESTED BY AI. CHECK THE FOOD AT PICKUP.', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ],
