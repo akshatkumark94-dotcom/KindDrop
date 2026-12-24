@@ -20,7 +20,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
-  String _currentAddress = "San Francisco, CA";
+  String _currentAddress = 'Location not set';
   final DonationService _donationService = DonationService();
   final NGOService _ngoService = NGOService();
   Position? _lastPosition;
