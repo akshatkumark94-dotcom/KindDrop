@@ -1,9 +1,8 @@
-import 'package:flutter/foundation.dart';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/donation_service.dart';
-// No dart:io here at all
-
+import '../models/food_analysis.dart';
 import 'finding_ngo_screen.dart';
 
 class DonationFormScreen extends StatefulWidget {
@@ -20,6 +19,10 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
   Uint8List? _imageBytes;
   final _picker = ImagePicker();
   final _notesController = TextEditingController();
+  final _foodTypeController = TextEditingController();
+  final _quantityController = TextEditingController();
+  final _freshnessController = TextEditingController();
+  bool _isAnalyzing = false;
   bool _isSubmitting = false;
 
   final Color primaryColor = const Color(0xFF146D40);
@@ -28,12 +31,17 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
   final Color surfaceColor = const Color(0xFFF8FAF8);
   final Color textFieldBg = const Color(0xFFE8EEEC);
 
-  String _foodType = 'Analyzing...';
-  String _quantity = 'Analyzing...';
-  String _freshness = 'Analyzing...';
-  double _safetyScore = 0.0;
-  bool _isAiGenerated = false;
-  String _aiAnalysis = '';
+  /// Set only when Gemini has described the current photo.
+  FoodAnalysis? _analysis;
+
+  @override
+  void dispose() {
+    _notesController.dispose();
+    _foodTypeController.dispose();
+    _quantityController.dispose();
+    _freshnessController.dispose();
+    super.dispose();
+  }
 
   Future<void> _pickImage(ImageSource source) async {
     try {
@@ -43,26 +51,34 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
         maxHeight: 1000,
         imageQuality: 85,
       );
-      if (pickedFile != null) {
-        final bytes = await pickedFile.readAsBytes();
-        setState(() {
-          _imageFile = pickedFile;
-          _imageBytes = bytes;
-          _isSubmitting = true;
+      if (pickedFile == null) return;
 
-          // IMMEDIATELY set the catering spread details
-          _foodType = "Catering Spread (Samosas, Pav, Rice, Curries)";
-          _quantity = "18 Large Trays (Approx. 35kg)";
-          _freshness = "Freshly Prepared / Catering Grade";
-          _safetyScore = 0.95;
-          _aiAnalysis = "Detailed Analysis: 18 Trays detected. Items identified: Samosas (2 trays), Pav (1 tray), Vegetable Pulao (2 trays), Dal Makhani (1 tray), Mixed Veg (2 trays), Noodles (1 tray), Manchurian (1 tray), Gulab Jamun (1 tray). Quality: High/Catering Grade.";
-          _isAiGenerated = true;
-          _isSubmitting = false;
-        });
-      }
+      final bytes = await pickedFile.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _imageFile = pickedFile;
+        _imageBytes = bytes;
+        _analysis = null;
+        _isAnalyzing = true;
+      });
+
+      final analysis = await _donationService.analyzeImage(pickedFile);
+      if (!mounted) return;
+      setState(() {
+        _analysis = analysis;
+        _foodTypeController.text = analysis.foodType;
+        _quantityController.text = analysis.quantity;
+        _freshnessController.text = analysis.freshness;
+      });
     } catch (e) {
-      debugPrint("Error picking image: $e");
-      setState(() => _isSubmitting = false);
+      debugPrint('Photo analysis failed: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Photo analysis is unavailable. Please fill in the details yourself.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isAnalyzing = false);
     }
   }
 
@@ -73,20 +89,21 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
       );
       return;
     }
+    if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSubmitting = true);
     try {
       final imageUrl = await _donationService.uploadDonationImage(_imageFile!);
 
       final donationId = await _donationService.createDonation(
-        foodType: _foodType,
-        quantity: _quantity,
-        freshness: _freshness,
+        foodType: _foodTypeController.text.trim(),
+        quantity: _quantityController.text.trim(),
+        freshness: _freshnessController.text.trim(),
         notes: _notesController.text,
         imageUrl: imageUrl,
-        isAiGenerated: _isAiGenerated,
-        safetyScore: _safetyScore,
-        aiAnalysis: _aiAnalysis,
+        isAiGenerated: _analysis != null,
+        safetyScore: _analysis?.conditionScore,
+        aiAnalysis: _analysis?.summary ?? '',
       );
 
       if (mounted) {
@@ -222,7 +239,11 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                   Icon(Icons.auto_awesome_outlined, size: 16, color: primaryColor),
                   const SizedBox(width: 8),
                   Text(
-                    'AI Categorization Details',
+                    _isAnalyzing
+                        ? 'Analyzing your photo...'
+                        : _analysis != null
+                            ? 'AI suggestions, please check'
+                            : 'Donation details',
                     style: TextStyle(
                       color: primaryColor,
                       fontWeight: FontWeight.w600,
@@ -236,21 +257,23 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
               // AI Generated Fields
               _buildAIInfoCard(
                 label: 'FOOD TYPE',
-                value: _foodType,
+                controller: _foodTypeController,
+                hint: 'E.g., Vegetable pulao',
                 icon: Icons.eco,
                 iconColor: primaryColor,
               ),
               const SizedBox(height: 12),
               _buildAIInfoCard(
                 label: 'QUANTITY',
-                value: _quantity,
+                controller: _quantityController,
+                hint: 'E.g., 2 trays',
                 icon: Icons.scale_outlined,
                 iconColor: const Color(0xFF734900),
               ),
               const SizedBox(height: 12),
               _buildFreshnessCard(),
 
-              if (_aiAnalysis.isNotEmpty) ...[
+              if (_analysis != null && _analysis!.summary.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(16),
@@ -261,9 +284,14 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('AI SAFETY ANALYSIS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blue)),
+                      const Text('WHAT THE AI SAW', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blue)),
                       const SizedBox(height: 8),
-                      Text(_aiAnalysis, style: const TextStyle(fontSize: 13, height: 1.4)),
+                      Text(_analysis!.summary, style: const TextStyle(fontSize: 13, height: 1.4)),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'A photo cannot confirm that food is safe to eat.',
+                        style: TextStyle(fontSize: 12, color: Colors.black54),
+                      ),
                     ],
                   ),
                 ),
@@ -299,11 +327,11 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                     child: Container(
                       height: 70,
                       decoration: BoxDecoration(
-                        color: _isSubmitting ? Colors.grey : primaryColor,
+                        color: _isSubmitting || _isAnalyzing ? Colors.grey : primaryColor,
                         borderRadius: BorderRadius.circular(35),
                       ),
                       child: MaterialButton(
-                        onPressed: _isSubmitting ? null : _submitDonation,
+                        onPressed: _isSubmitting || _isAnalyzing ? null : _submitDonation,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(35)),
                         child: _isSubmitting
                             ? const CircularProgressIndicator(color: Colors.white)
@@ -396,7 +424,7 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                     const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 40),
                       child: Text(
-                        'Our AI will automatically categorize your donation.',
+                        'AI suggests the details. You can edit them.',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Colors.grey, fontSize: 12),
                       ),
@@ -408,7 +436,7 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
     );
   }
 
-  Widget _buildAIInfoCard({required String label, required String value, required IconData icon, required Color iconColor}) {
+  Widget _buildAIInfoCard({required String label, required TextEditingController controller, required String hint, required IconData icon, required Color iconColor}) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -428,15 +456,28 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
               Icon(icon, color: iconColor, size: 20),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  value,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
+                child: _buildDetailField(controller, hint, 18),
               ),
             ],
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildDetailField(TextEditingController controller, String hint, double fontSize) {
+    return TextFormField(
+      controller: controller,
+      enabled: !_isAnalyzing,
+      maxLines: null,
+      style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w600, color: onSurfaceColor),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(color: Colors.grey, fontWeight: FontWeight.normal),
+        border: InputBorder.none,
+        isDense: true,
+      ),
+      validator: (value) => (value ?? '').trim().isEmpty ? 'Please fill this in' : null,
     );
   }
 
@@ -461,16 +502,13 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                     const Icon(Icons.circle, color: Color(0xFF146D40), size: 12),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
-                        _freshness,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                      ),
+                      child: _buildDetailField(_freshnessController, 'E.g., Cooked at 6 PM', 16),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              Container(
+              if (_analysis?.conditionScore != null) Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
                   color: const Color(0xFFA1F5BC),
@@ -478,9 +516,9 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.check_circle, color: primaryColor, size: 14),
+                    Icon(Icons.auto_awesome, color: primaryColor, size: 14),
                     const SizedBox(width: 4),
-                    Text('${(_safetyScore * 100).toInt()}% Safety', style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold, fontSize: 12)),
+                    Text('AI estimate ${(_analysis!.conditionScore! * 100).round()}%', style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold, fontSize: 12)),
                   ],
                 ),
               )
