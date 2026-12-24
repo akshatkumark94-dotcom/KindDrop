@@ -220,15 +220,9 @@ class _NGODashboardScreenState extends State<NGODashboardScreen> {
               }
               final needs = snapshot.data ?? [];
               if (needs.isEmpty) {
-                return _buildRequestCard(
-                  id: 'mock_1',
-                  title: 'Fresh Produce',
-                  goal: '500 lbs',
-                  gathered: '320 lbs',
-                  progress: 0.64,
-                  icon: Icons.apple,
-                  iconBg: const Color(0xFFFFE7CC),
-                  tag: 'Urgent',
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Text('You have no active requests yet.', style: TextStyle(color: Colors.grey)),
                 );
               }
               return Column(
