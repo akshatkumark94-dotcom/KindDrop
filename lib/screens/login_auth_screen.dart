@@ -24,7 +24,7 @@ class _LoginAuthScreenState extends State<LoginAuthScreen> {
   bool _isVerifying = false;
   bool _isSending = false;
   bool _codeSent = false;
-  String _selectedCountryCode = '+1';
+  String _selectedCountryCode = '+91';
 
   @override
   void dispose() {
@@ -203,7 +203,7 @@ class _LoginAuthScreenState extends State<LoginAuthScreen> {
                       controller: _phoneController,
                       keyboardType: TextInputType.phone,
                       decoration: InputDecoration(
-                        hintText: '(555) 123-4567',
+                        hintText: '98765 43210',
                         hintStyle: TextStyle(color: onSurfaceVariantColor.withValues(alpha: 0.5)),
                         border: InputBorder.none,
                       ),
