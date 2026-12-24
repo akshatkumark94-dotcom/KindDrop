@@ -1,0 +1,132 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- Who is asking ----
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isUser(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // NGO accounts are approved by hand: add a document to ngo_accounts in
+    // the Firebase console, using the account's User UID as the document ID.
+    function isNgo() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/ngo_accounts/$(request.auth.uid));
+    }
+
+    function changesOnly(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    // ---- Accounts ----
+
+    match /ngo_accounts/{uid} {
+      allow get: if isUser(uid);
+    }
+
+    // Profiles hold phone numbers and addresses.
+    match /users/{uid} {
+      allow read: if isUser(uid) || isNgo();
+      allow create, update: if isUser(uid)
+        && request.resource.data.get('role', 'donor') == 'donor';
+    }
+
+    match /ngos/{ngoId} {
+      allow read: if signedIn();
+      allow create: if isNgo();
+    }
+
+    // ---- Donations ----
+
+    match /donations/{donationId} {
+      allow read: if isNgo() || (signedIn() && resource.data.donorId == request.auth.uid);
+
+      allow create: if signedIn()
+        && request.resource.data.donorId == request.auth.uid
+        && request.resource.data.status == 'pending';
+
+      allow update: if isNgo() && (accepts() || rejects() || collects() || delivers());
+
+      function accepts() {
+        return resource.data.status == 'pending'
+          && request.resource.data.status == 'accepted'
+          && request.resource.data.ngoId == request.auth.uid
+          && changesOnly(['status', 'acceptedAt', 'ngoId', 'ngoName']);
+      }
+
+      function rejects() {
+        return resource.data.status == 'pending'
+          && request.resource.data.status == 'rejected'
+          && changesOnly(['status', 'rejectedAt']);
+      }
+
+      function collects() {
+        return resource.data.ngoId == request.auth.uid
+          && resource.data.status == 'accepted'
+          && request.resource.data.status == 'picking_up'
+          && changesOnly(['status']);
+      }
+
+      function delivers() {
+        return resource.data.ngoId == request.auth.uid
+          && resource.data.status in ['accepted', 'picking_up']
+          && request.resource.data.status == 'delivered'
+          && changesOnly(['status', 'deliveredAt']);
+      }
+
+      // Only the donor and the NGO that accepted can chat.
+      match /messages/{messageId} {
+        function inThisChat() {
+          let donation = get(/databases/$(database)/documents/donations/$(donationId)).data;
+          return signedIn()
+            && (donation.donorId == request.auth.uid
+              || donation.get('ngoId', '') == request.auth.uid);
+        }
+
+        allow read: if inThisChat();
+        allow create: if inThisChat()
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 2000;
+      }
+    }
+
+    // ---- Community needs, inventory and notifications ----
+
+    match /community_needs/{needId} {
+      allow read: if signedIn();
+      allow create: if isNgo() && request.resource.data.ngoId == request.auth.uid;
+      allow delete: if isNgo() && resource.data.ngoId == request.auth.uid;
+    }
+
+    match /inventory/{itemId} {
+      allow read, create, update: if isNgo();
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if (signedIn() && resource.data.recipientRole == 'donor')
+        || (isNgo() && resource.data.recipientRole == 'ngo');
+
+      // Donors can only announce their own donation to NGOs.
+      allow create: if (isNgo() && request.resource.data.recipientRole == 'donor')
+        || (signedIn()
+          && request.resource.data.recipientRole == 'ngo'
+          && request.resource.data.type == 'new_donation'
+          && get(/databases/$(database)/documents/donations/$(request.resource.data.donationId)).data.donorId == request.auth.uid);
+
+      allow update: if changesOnly(['isRead'])
+        && ((isNgo() && resource.data.recipientRole == 'ngo')
+          || (signedIn()
+            && resource.data.recipientRole == 'donor'
+            && resource.data.get('recipientId', request.auth.uid) == request.auth.uid));
+    }
+
+    // Anything not listed above is denied.
+  }
+}
