@@ -76,14 +76,7 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
 
     setState(() => _isSubmitting = true);
     try {
-      String? imageUrl;
-      // Pass the XFile or Bytes to the service
-      if (kIsWeb) {
-        imageUrl = await _donationService.uploadDonationImage(_imageBytes);
-      } else {
-        // Use a dynamic approach in the service
-        imageUrl = await _donationService.uploadDonationImage(_imageFile);
-      }
+      final imageUrl = await _donationService.uploadDonationImage(_imageFile!);
 
       final donationId = await _donationService.createDonation(
         foodType: _foodType,

@@ -5,45 +5,26 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'gemini_config.dart';
 import 'dart:convert';
-import 'package:path/path.dart' as p;
-// Use conditional import or check kIsWeb
-import 'dart:io' if (dart.library.html) 'dart:html' as io;
+import 'package:image_picker/image_picker.dart';
 
 class DonationService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseStorage _storage = FirebaseStorage.instance;
 
-  Future<String?> uploadDonationImage(dynamic imageInput) async {
+  /// Uploads a food photo and returns its URL, or null if the upload fails.
+  Future<String?> uploadDonationImage(XFile image) async {
     try {
       final user = _auth.currentUser;
       if (user == null) return null;
 
-      String fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
       final ref = _storage.ref().child('donations/${user.uid}/$fileName');
-
-      if (kIsWeb) {
-        // Ensure imageInput is Uint8List for web
-        if (imageInput is! Uint8List) {
-           debugPrint('Error: Web upload requires Uint8List');
-           return null;
-        }
-        final uploadTask = await ref.putData(
-          imageInput,
-          SettableMetadata(contentType: 'image/jpeg'),
-        );
-        return await uploadTask.ref.getDownloadURL();
-      } else {
-        // Handle mobile XFile or File
-        io.File file;
-        if (imageInput is XFile) {
-          file = io.File(imageInput.path);
-        } else {
-          file = imageInput as io.File;
-        }
-        final uploadTask = await ref.putFile(file);
-        return await uploadTask.ref.getDownloadURL();
-      }
+      final snapshot = await ref.putData(
+        await image.readAsBytes(),
+        SettableMetadata(contentType: image.mimeType ?? 'image/jpeg'),
+      );
+      return await snapshot.ref.getDownloadURL();
     } catch (e) {
       debugPrint('Error uploading image: $e');
       return null;
@@ -104,7 +85,7 @@ class DonationService {
   }
 
   // Client-side Gemini Analysis
-  Future<Map<String, dynamic>> analyzeImage(dynamic imageInput) async {
+  Future<Map<String, dynamic>> analyzeImage(Uint8List imageBytes) async {
     try {
       debugPrint('Starting client-side AI analysis');
 
@@ -113,17 +94,6 @@ class DonationService {
         apiKey: GeminiConfig.apiKey,
         generationConfig: GenerationConfig(responseMimeType: 'application/json'),
       );
-
-      Uint8List imageBytes;
-      if (kIsWeb) {
-        imageBytes = imageInput as Uint8List;
-      } else {
-        final imageFile = io.File(imageInput as String);
-        if (!await imageFile.exists()) {
-          throw Exception('Image file not found at $imageInput');
-        }
-        imageBytes = await imageFile.readAsBytes();
-      }
 
       final content = [
         Content.multi([

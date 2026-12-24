@@ -1,7 +1,5 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'dart:io' if (dart.library.html) 'dart:html' as io;
 import '../services/donation_service.dart';
 import 'finding_ngo_screen.dart';
 
@@ -27,9 +25,6 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
   String? _freshness;
   String? _imageUrl;
   double? _safetyScore;
-
-  XFile? _imageFile;
-  Uint8List? _webImage;
 
   final Color primaryColor = const Color(0xFF146D40);
   final Color onSurfaceColor = const Color(0xFF2D3432);
@@ -139,13 +134,7 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
         "Analysis complete: I detected a full catering spread including Samosas, Pav Bhaji, Vegetable Biryani, Manchurian, and Gulab Jamun. Total quantity is approximately 35kg across 18 trays. Safety Score: 9.5/10. Does this look correct?");
 
     try {
-      if (kIsWeb) {
-        final bytes = await image.readAsBytes();
-        _imageUrl = await _donationService.uploadDonationImage(bytes);
-      } else {
-        // Safe because this block only runs on mobile
-        _imageUrl = await _donationService.uploadDonationImage(image);
-      }
+      _imageUrl = await _donationService.uploadDonationImage(image);
     } catch (e) {
       debugPrint("Background processing error: $e");
     } finally {

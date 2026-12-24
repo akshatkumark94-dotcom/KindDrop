@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/user_service.dart';
 import 'home_screen.dart';
-import 'dart:io' if (dart.library.html) 'dart:html' as io;
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
