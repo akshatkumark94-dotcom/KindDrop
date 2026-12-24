@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../services/user_service.dart';
 import 'login_screen.dart';
+import 'profile_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -14,6 +16,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _emailNewsletter = false;
 
   final Color primaryColor = const Color(0xFF146D40);
+  Map<String, dynamic> _profile = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    if (FirebaseAuth.instance.currentUser == null) return;
+    try {
+      final doc = await UserService().getUserProfile();
+      if (mounted) setState(() => _profile = doc.data() as Map<String, dynamic>? ?? {});
+    } catch (e) {
+      debugPrint('Could not load the profile: $e');
+    }
+  }
+
+  String _profileText(String field, String fallback) {
+    final value = _profile[field]?.toString().trim() ?? '';
+    return value.isEmpty ? fallback : value;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +90,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 TextButton(
-                  onPressed: () {},
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const ProfileScreen()),
+                  ),
                   child: const Text(
                     'Edit Details',
                     style: TextStyle(
@@ -92,7 +119,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     children: [
                       const CircleAvatar(
                         radius: 40,
-                        backgroundImage: NetworkImage('https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&h=200&fit=crop'),
+                        backgroundColor: Color(0xFFA1F5BC),
+                        child: Icon(Icons.person, size: 44, color: Color(0xFF146D40)),
                       ),
                       Positioned(
                         right: 0,
@@ -109,12 +137,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Sarah Jenkins',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  Text(
+                    _profileText('name', 'Guest donor'),
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const Text(
-                    'PREMIUM MEMBER',
+                    'DONOR',
                     style: TextStyle(
                       fontSize: 10,
                       color: Colors.grey,
@@ -143,9 +171,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'sarah.j@organicvitality.com',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                  Text(
+                    _profileText('email', 'Not added'),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
                   ),
                   const SizedBox(height: 16),
                   const Text(
@@ -153,9 +181,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Portland, Oregon',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                  Text(
+                    _profileText('address', 'Not added'),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
                   ),
                 ],
               ),
