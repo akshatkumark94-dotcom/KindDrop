@@ -73,7 +73,8 @@ class TrackingRequestScreen extends StatelessWidget {
                               children: [
                                 const CircleAvatar(
                                   radius: 35,
-                                  backgroundImage: NetworkImage('https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=1000&auto=format&fit=crop'),
+                                  backgroundColor: Color(0xFFA1F5BC),
+                                  child: Icon(Icons.groups, size: 34, color: Color(0xFF146D40)),
                                 ),
                                 Positioned(
                                   bottom: 0,
@@ -90,11 +91,10 @@ class TrackingRequestScreen extends StatelessWidget {
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(data['ngoName'] ?? 'Michael R.', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                                Text(data['ngoName'] ?? 'Your NGO', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                                 Row(
                                   children: [
-                                    const Icon(Icons.star, color: Colors.orange, size: 16),
-                                    Text(' 4.9 (Verified NGO)', style: TextStyle(color: Colors.grey.shade600, fontSize: 14)),
+                                    Text('Collecting your donation', style: TextStyle(color: Colors.grey.shade600, fontSize: 14)),
                                   ],
                                 ),
                               ],
@@ -173,7 +173,7 @@ class TrackingRequestScreen extends StatelessWidget {
                       _buildTimelineItem(
                         icon: status == 'delivered' ? Icons.check : Icons.directions_bike,
                         title: 'Pickup in progress',
-                        subtitle: status == 'picking_up' ? 'Michael is on the way' : 'Scheduled',
+                        subtitle: status == 'picking_up' ? 'The NGO is on the way' : 'Scheduled',
                         isActive: status == 'picking_up' || status == 'delivered',
                         isCurrent: status == 'accepted',
                         isLast: false,
