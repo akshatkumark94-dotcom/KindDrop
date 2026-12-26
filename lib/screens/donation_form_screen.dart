@@ -102,11 +102,15 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
         safetyScore: _analysis?.conditionScore,
         aiAnalysis: _analysis?.summary ?? '',
       );
-      await _donationService.saveDonationPhoto(donationId, _imageFile!);
+      final photoSaved = await _donationService.saveDonationPhoto(donationId, _imageFile!);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Donation request sent successfully!')),
+          SnackBar(
+            content: Text(photoSaved
+                ? 'Donation request sent successfully!'
+                : 'Donation sent, but the photo could not be saved.'),
+          ),
         );
         Navigator.pushReplacement(
           context,

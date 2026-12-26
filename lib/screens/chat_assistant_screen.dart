@@ -174,7 +174,8 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
         aiAnalysis: _aiSummary ?? '',
       );
       if (_photo != null) {
-        await _donationService.saveDonationPhoto(donationId, _photo!);
+        final photoSaved = await _donationService.saveDonationPhoto(donationId, _photo!);
+        if (!photoSaved) _addBotMessage('Your donation was sent, but I could not save the photo.');
       }
       _addBotMessage("Donation submitted successfully! Your food list has been shared with nearby NGOs. Thank you for your kindness! 🌿");
 
