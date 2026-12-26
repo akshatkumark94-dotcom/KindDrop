@@ -54,7 +54,7 @@ Weddings, restaurants and homes often have good food left over and only a few ho
 
 ```mermaid
 flowchart LR
-    D[Donor app] -->|photo| S[Firebase Storage]
+    D[Donor app] -->|small photo| F
     D -->|donation request| F[(Cloud Firestore)]
     D <-->|photo details and chat| G[Gemini API]
     F -->|live updates| N[NGO dashboard]
@@ -97,9 +97,10 @@ In the Firebase console, turn on:
 
 - **Authentication:** Phone and Email/Password
 - **Cloud Firestore**
-- **Storage**
 
-Write security rules for Firestore and Storage before you share the app. This repository does not include any.
+Copy `firestore.rules` into **Firestore > Rules** and publish it.
+
+To approve an NGO, create its user under **Authentication**. Then add a document to the `ngo_accounts` collection, with the User UID as its ID.
 
 ### 3. Add your keys
 
@@ -119,7 +120,7 @@ flutter run --dart-define-from-file=.env
 
 Run the tests with `flutter test`.
 
-To open the NGO dashboard, create an email and password user in the Firebase console, then use the NGO login in the app.
+To open the NGO dashboard, use the NGO login with an approved account.
 
 ## Project structure
 
@@ -134,7 +135,8 @@ lib/
 
 ## Limitations
 
-- Registering an NGO saves its details, but does not create a login or verify the organisation.
+- The NGO registration form does not create a login, and the rules only accept it from approved accounts.
+- Food photos are shrunk to fit in Firestore, so they are low resolution.
 - Every NGO sees all pending donations. They are not matched by distance yet.
 - The "meals donated" total assumes 10 meals for each delivered donation.
 - The Gemini key is bundled into the app, so a public release needs a backend to protect it.
@@ -146,7 +148,6 @@ lib/
 - [ ] Move Gemini calls to a backend so the key is not in the app
 - [ ] Create and verify NGO accounts at registration
 - [ ] Send each donation to the nearest NGOs first
-- [ ] Add Firestore and Storage security rules
 - [ ] Add tests for the donation flow
 
 ## Contributing
