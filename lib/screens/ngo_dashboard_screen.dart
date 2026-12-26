@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../models/food_quantity.dart';
 import '../services/donation_service.dart';
 import 'donation_detail_screen.dart';
 import 'inbox_screen.dart';
@@ -463,7 +464,7 @@ class _NGODashboardScreenState extends State<NGODashboardScreen> {
                     padding: const EdgeInsets.only(bottom: 16),
                     child: _buildInventoryCard(
                       item['category'] ?? 'General',
-                      'Quantity: ${amount.toInt()} units',
+                      'Quantity: ${FoodQuantity(amount, item['unit'] ?? FoodQuantity.defaultUnit)}',
                       progress,
                       amount < 10 ? 'Low' : 'Adequate',
                       Icons.inventory_2,

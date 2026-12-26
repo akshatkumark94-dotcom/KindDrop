@@ -5,6 +5,7 @@ import 'package:google_generative_ai/google_generative_ai.dart';
 import 'dart:convert';
 import 'package:image_picker/image_picker.dart';
 import '../models/food_analysis.dart';
+import '../models/food_quantity.dart';
 import 'gemini_config.dart';
 import 'photo_shrinker.dart';
 
@@ -264,27 +265,24 @@ class DonationService {
     final foodType = donationData['foodType'] as String? ?? 'Other';
     final quantityStr = donationData['quantity'] as String? ?? '0';
 
-    // Try to parse weight from "~5kg" or "2 bags" etc.
-    double amount = 0;
-    final match = RegExp(r'(\d+)').firstMatch(quantityStr);
-    if (match != null) {
-      amount = double.tryParse(match.group(1)!) ?? 0;
-    }
-
-    final inventoryRef = _db.collection('inventory').doc(foodType.toLowerCase().replaceAll(' ', '_'));
+    // Different units are kept as separate items, so kg and trays never mix.
+    final quantity = FoodQuantity.parse(quantityStr);
+    final itemId = '${foodType}_${quantity.unit}'.toLowerCase().replaceAll(RegExp(r'[\s/]+'), '_');
+    final inventoryRef = _db.collection('inventory').doc(itemId);
 
     await _db.runTransaction((transaction) async {
       final snapshot = await transaction.get(inventoryRef);
       if (!snapshot.exists) {
         transaction.set(inventoryRef, {
           'category': foodType,
-          'currentAmount': amount,
+          'currentAmount': quantity.amount,
+          'unit': quantity.unit,
           'lastUpdated': FieldValue.serverTimestamp(),
         });
       } else {
         final currentAmount = (snapshot.data()?['currentAmount'] ?? 0).toDouble();
         transaction.update(inventoryRef, {
-          'currentAmount': currentAmount + amount,
+          'currentAmount': currentAmount + quantity.amount,
           'lastUpdated': FieldValue.serverTimestamp(),
         });
       }
