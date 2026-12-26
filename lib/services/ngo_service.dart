@@ -4,6 +4,16 @@ import 'package:geoflutterfire_plus/geoflutterfire_plus.dart';
 class NGOService {
   final _collection = FirebaseFirestore.instance.collection('ngos');
 
+  /// Whether this account has been approved as an NGO in ngo_accounts.
+  Future<bool> isApprovedNgo(String uid) async {
+    try {
+      final doc = await FirebaseFirestore.instance.collection('ngo_accounts').doc(uid).get();
+      return doc.exists;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Saves a new NGO to Firestore with GeoHash for proximity searches
   Future<void> registerNGO({
     required String name,
