@@ -240,7 +240,7 @@ class _NGODashboardScreenState extends State<NGODashboardScreen> {
                       id: need['id'],
                       title: need['title'],
                       goal: need['goal'],
-                      gathered: '${need['gathered']} gathered',
+                      gathered: '${need['gathered']}',
                       progress: (need['progress'] as num).toDouble(),
                       icon: icon,
                       iconBg: iconBg,
