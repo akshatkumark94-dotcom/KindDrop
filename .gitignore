@@ -46,3 +46,7 @@ app.*.map.json
 
 # Local API keys
 .env
+
+# Firestore rules tests
+node_modules/
+*-debug.log
