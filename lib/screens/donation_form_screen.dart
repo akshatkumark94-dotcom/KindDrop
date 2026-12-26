@@ -47,9 +47,9 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
     try {
       final pickedFile = await _picker.pickImage(
         source: source,
-        maxWidth: 1000,
-        maxHeight: 1000,
-        imageQuality: 85,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 70,
       );
       if (pickedFile == null) return;
 
@@ -93,18 +93,16 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
 
     setState(() => _isSubmitting = true);
     try {
-      final imageUrl = await _donationService.uploadDonationImage(_imageFile!);
-
       final donationId = await _donationService.createDonation(
         foodType: _foodTypeController.text.trim(),
         quantity: _quantityController.text.trim(),
         freshness: _freshnessController.text.trim(),
         notes: _notesController.text,
-        imageUrl: imageUrl,
         isAiGenerated: _analysis != null,
         safetyScore: _analysis?.conditionScore,
         aiAnalysis: _analysis?.summary ?? '',
       );
+      await _donationService.saveDonationPhoto(donationId, _imageFile!);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

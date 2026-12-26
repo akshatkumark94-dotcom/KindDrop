@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/donation_service.dart';
+import '../widgets/donation_photo.dart';
 import 'chat_screen.dart';
 
 class DonationDetailScreen extends StatelessWidget {
@@ -62,27 +63,7 @@ class DonationDetailScreen extends StatelessWidget {
             const SizedBox(height: 24),
 
             // Food Image
-            Container(
-              height: 200,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade200,
-                borderRadius: BorderRadius.circular(24),
-                image: donation['imageUrl'] != null
-                    ? DecorationImage(image: NetworkImage(donation['imageUrl']), fit: BoxFit.cover)
-                    : null,
-              ),
-              child: donation['imageUrl'] == null
-                  ? const Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.fastfood, size: 48, color: Colors.grey),
-                        SizedBox(height: 8),
-                        Text('No Image Provided', style: TextStyle(color: Colors.grey)),
-                      ],
-                    )
-                  : null,
-            ),
+            DonationPhoto(donationId: donation['id'] as String),
             const SizedBox(height: 24),
 
             // AI Safety Score

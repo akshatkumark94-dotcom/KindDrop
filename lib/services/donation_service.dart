@@ -1,33 +1,41 @@
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'dart:convert';
 import 'package:image_picker/image_picker.dart';
 import '../models/food_analysis.dart';
 import 'gemini_config.dart';
+import 'photo_shrinker.dart';
 
 class DonationService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseStorage _storage = FirebaseStorage.instance;
 
-  /// Uploads a food photo and returns its URL, or null if the upload fails.
-  Future<String?> uploadDonationImage(XFile image) async {
+  /// Saves a small copy of the food photo. Returns false if it cannot be saved.
+  ///
+  /// Photos sit in their own collection so donation lists stay quick to load.
+  Future<bool> saveDonationPhoto(String donationId, XFile image) async {
     try {
-      final user = _auth.currentUser;
-      if (user == null) return null;
-
-      final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final ref = _storage.ref().child('donations/${user.uid}/$fileName');
-      final snapshot = await ref.putData(
-        await image.readAsBytes(),
-        SettableMetadata(contentType: image.mimeType ?? 'image/jpeg'),
-      );
-      return await snapshot.ref.getDownloadURL();
+      final bytes = await shrinkPhoto(await image.readAsBytes());
+      await _db.collection('donation_photos').doc(donationId).set({
+        'donorId': _auth.currentUser?.uid,
+        'bytes': Blob(bytes),
+      });
+      return true;
     } catch (e) {
-      debugPrint('Error uploading image: $e');
+      debugPrint('Could not save the photo: $e');
+      return false;
+    }
+  }
+
+  /// Returns the food photo for a donation, or null if there is none.
+  Future<Uint8List?> getDonationPhoto(String donationId) async {
+    try {
+      final doc = await _db.collection('donation_photos').doc(donationId).get();
+      return (doc.data()?['bytes'] as Blob?)?.bytes;
+    } catch (e) {
+      debugPrint('Could not load the photo: $e');
       return null;
     }
   }
@@ -37,7 +45,6 @@ class DonationService {
     required String quantity,
     required String freshness,
     String? notes,
-    String? imageUrl,
     bool isAiGenerated = false,
     double? safetyScore,
     String aiAnalysis = '',
@@ -63,7 +70,6 @@ class DonationService {
       'quantity': quantity,
       'freshness': freshness,
       'notes': notes,
-      'imageUrl': imageUrl,
       'status': 'pending', // pending, accepted, rejected, received, cancelled
       'isAiGenerated': isAiGenerated,
       'safetyScore': safetyScore,

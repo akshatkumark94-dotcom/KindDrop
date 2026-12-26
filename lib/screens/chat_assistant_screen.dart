@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/donation_service.dart';
@@ -23,7 +25,8 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
   String? _foodType;
   String? _quantity;
   String? _freshness;
-  String? _imageUrl;
+  XFile? _photo;
+  Uint8List? _photoBytes;
   double? _safetyScore;
   String? _aiSummary;
 
@@ -117,7 +120,12 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
 
   Future<void> _pickAndAnalyzeImage() async {
     final picker = ImagePicker();
-    final image = await picker.pickImage(source: ImageSource.gallery);
+    final image = await picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 800,
+      maxHeight: 800,
+      imageQuality: 70,
+    );
 
     if (image == null) return;
 
@@ -125,7 +133,12 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
     setState(() => _isLoading = true);
 
     try {
-      _imageUrl = await _donationService.uploadDonationImage(image);
+      final bytes = await image.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _photo = image;
+        _photoBytes = bytes;
+      });
       final analysis = await _donationService.analyzeImage(image);
       if (!mounted) return;
       setState(() {
@@ -156,11 +169,13 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
         foodType: _foodType!,
         quantity: _quantity!,
         freshness: _freshness ?? 'Not specified',
-        imageUrl: _imageUrl,
         isAiGenerated: _aiSummary != null,
         safetyScore: _safetyScore,
         aiAnalysis: _aiSummary ?? '',
       );
+      if (_photo != null) {
+        await _donationService.saveDonationPhoto(donationId, _photo!);
+      }
       _addBotMessage("Donation submitted successfully! Your food list has been shared with nearby NGOs. Thank you for your kindness! 🌿");
 
       // Clear state after success
@@ -168,7 +183,8 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
         _foodType = null;
         _quantity = null;
         _freshness = null;
-        _imageUrl = null;
+        _photo = null;
+        _photoBytes = null;
         _safetyScore = null;
         _aiSummary = null;
       });
@@ -282,11 +298,11 @@ class _ChatAssistantScreenState extends State<ChatAssistantScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Image Preview (if available)
-          if (_imageUrl != null)
+          if (_photoBytes != null)
             Stack(
               children: [
-                Image.network(
-                  _imageUrl!,
+                Image.memory(
+                  _photoBytes!,
                   height: 180,
                   width: double.infinity,
                   fit: BoxFit.cover,
