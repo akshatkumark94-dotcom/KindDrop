@@ -178,14 +178,7 @@ class _FindingNGOScreenState extends State<FindingNGOScreen> with TickerProvider
                       child: Container(
                         height: 120,
                         width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE8EEEC),
-                          image: const DecorationImage(
-                            image: NetworkImage('https://miro.medium.com/v2/resize:fit:1400/1*qV9-BDbg9f9VvS83S59J5A.png'),
-                            fit: BoxFit.cover,
-                            opacity: 0.5,
-                          ),
-                        ),
+                        color: const Color(0xFFE8EEEC),
                         child: Stack(
                           alignment: Alignment.center,
                           children: [

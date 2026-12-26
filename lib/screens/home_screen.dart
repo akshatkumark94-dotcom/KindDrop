@@ -127,7 +127,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const CircleAvatar(
                     radius: 20,
-                    backgroundImage: NetworkImage('https://img.freepik.com/free-vector/businessman-character-avatar-isolated_24877-60111.jpg'),
+                    backgroundColor: Color(0xFFA1F5BC),
+                    child: Icon(Icons.person, color: Color(0xFF146D40)),
                   ),
                 ],
               ),

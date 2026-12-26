@@ -179,14 +179,9 @@ class _DonationFormScreenState extends State<DonationFormScreen> {
         elevation: 0,
         leading: Padding(
           padding: const EdgeInsets.all(8.0),
-          child: Container(
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              image: DecorationImage(
-                image: NetworkImage('https://img.freepik.com/free-vector/businessman-character-avatar-isolated_24877-60111.jpg'),
-                fit: BoxFit.cover,
-              ),
-            ),
+          child: const CircleAvatar(
+            backgroundColor: Color(0xFFA1F5BC),
+            child: Icon(Icons.person, color: Color(0xFF146D40)),
           ),
         ),
         title: Text(

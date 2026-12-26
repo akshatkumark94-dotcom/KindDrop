@@ -167,11 +167,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           shape: BoxShape.circle,
                           image: _webImage != null
                               ? DecorationImage(image: MemoryImage(_webImage!), fit: BoxFit.cover)
-                              : const DecorationImage(
-                                  image: NetworkImage('https://img.freepik.com/free-vector/businessman-character-avatar-isolated_24877-60111.jpg'),
-                                  fit: BoxFit.cover,
-                                ),
+                              : null,
                         ),
+                        child: _webImage == null ? Icon(Icons.person, size: 72, color: primaryColor) : null,
                       ),
                     ),
                     Positioned(
