@@ -97,6 +97,17 @@ service cloud.firestore {
       }
     }
 
+    // Small food photos, stored under the same ID as their donation.
+    match /donation_photos/{donationId} {
+      allow get: if isNgo() || (signedIn() && resource.data.donorId == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['donorId', 'bytes'])
+        && request.resource.data.donorId == request.auth.uid
+        && request.resource.data.bytes is bytes
+        && request.resource.data.bytes.size() <= 700000
+        && get(/databases/$(database)/documents/donations/$(donationId)).data.donorId == request.auth.uid;
+    }
+
     // ---- Community needs, inventory and notifications ----
 
     match /community_needs/{needId} {
